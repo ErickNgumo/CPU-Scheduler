@@ -1,48 +1,90 @@
 #include <iostream>
 #include <queue>
+#include <vector>
 #include <algorithm>
 using namespace std;
 
 struct Process {
-    string name; //name of the process
-    int burst; //time needed to run a process
-    int remaining; //run time remaining
+    string name;
+    int burst;
+    int remaining;
+    int arrival;
 };
 
 int main() {
+    vector<Process> processes = {
+        {"P1", 7, 7, 1},
+        {"P2", 5, 5, 2},
+        {"P3", 6, 6, 9},
+        {"P4", 5, 5, 12}
+    };
+
     queue<Process> readyQueue;
 
-
-    readyQueue.push({"P1",7,7});
-    readyQueue.push({"P2",6,6});
-    readyQueue.push({"P3",5,5});
-
+    int quantum = 3;
     int currentTime = 0;
-    int quantumTime = 3;
-    while (!readyQueue.empty()){
-        Process p = readyQueue.front();        
-        readyQueue.pop();
-        
-        cout << "Time: " << currentTime << " Running Process " << p.name << endl;
-        
-        int runTime = min(quantumTime, p.remaining); //pick the least time
-        p.remaining -= runTime; //Calculate the remaining time
-        currentTime += runTime; //Update current time
-        
-        if (p.remaining > 0) {
-            cout << "Process " << p.name << " not finished, ---remaining time: " << p.remaining << endl;
-            
-            //Push the remaining process back to the queue
-            readyQueue.push({p});
-        } 
-        else if (p.remaining == 0) {
-            cout << "Process " << p.name << " completed" << endl;           
+    int maxTime = 100;
 
-        }        
+    bool processRunning = false;
+    Process currentProcess;      // this holds the process currently running
+    int timeUsedThisQuantum = 0; // tracks runtime inside the time slice
+
+    while (currentTime < maxTime) {
+
+        // 1. Add processes that arrive at this moment
+        for (const Process& p : processes) {
+            if (p.arrival == currentTime) {
+                readyQueue.push(p);
+                cout << "Time " << currentTime 
+                     << ": " << p.name << " arrived" << endl;
+            }
+        }
+
+        // 2. If no process is running, attempt to fetch from queue
+        if (!processRunning) {
+            if (readyQueue.empty()) {
+                cout << "Time " << currentTime << ": CPU idle" << endl;
+                currentTime++;
+                continue;
+            }
+
+            // fetch process
+            currentProcess = readyQueue.front();
+            readyQueue.pop();
+
+            processRunning = true;
+            timeUsedThisQuantum = 0;
+
+            cout << "Time " << currentTime 
+                 << ": Running " << currentProcess.name << endl;
+        }
+
+        // 3. Execute one time unit of the current process
+        currentProcess.remaining--;
+        timeUsedThisQuantum++;
+
+        // 4. Check if the process completed
+        if (currentProcess.remaining == 0) {
+            cout << "Time " << currentTime + 1 
+                 << ": " << currentProcess.name << " completed" << endl;
+
+            processRunning = false;
+        }
+
+        // 5. Quantum expires, preempt the process
+        else if (timeUsedThisQuantum == quantum) {
+            cout << "Time " << currentTime + 1 
+                 << ": Quantum expired for " << currentProcess.name 
+                 << ", remaining = " << currentProcess.remaining << endl;
+
+            // push back into queue
+            readyQueue.push(currentProcess);
+
+            processRunning = false;
+        }
+
+        currentTime++;
     }
-    std::cout << "CPU idle at time " << currentTime << std::endl;
+
     return 0;
- };
-
-
-
+}
